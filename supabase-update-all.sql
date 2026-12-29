@@ -1,5 +1,5 @@
 -- =====================================================================
--- Study 最新完整更新 SQL（2026-12-29：雲端穿著同步修復）
+-- Study 最新完整更新 SQL（2026-12-30：雲端穿著同步＋老師看學生進度）
 --
 -- 使用方式（只需要跑這一份，取代先前兩份更新 SQL）：
 --   1. 打開 Supabase 專案 study 左邊選單的 SQL Editor
@@ -16,7 +16,8 @@
 --   * 本次修復：完整商店目錄（77 件，含全部免費單品）、
 --     登入畫面公開穿著 RPC（未登入可讀顯示名稱／穿著含寵物／留言／
 --     心情／積分，不含密碼雜湊與 token）、大廳同伴讀取與換裝寫入雲端、
---     主題顏色欄位與 study_set_theme（五種漸層主題記帳號雲端）。
+--     主題顏色欄位與 study_set_theme（六種漸層主題記帳號雲端）、
+--     老師看學生進度 RPC（只有老師帳號可讀千睿成績與錯題）。
 -- =====================================================================
 
 -- ---------- 完整商店目錄（價格以這裡為準，含女生免費 11 件與黑色套裝 6 件） ----------
@@ -342,5 +343,63 @@ grant execute on function public.study_get_dynamic(bigint, text) to anon, authen
 grant execute on function public.study_buy_item(bigint, text, text) to anon, authenticated;
 grant execute on function public.study_equip_item(bigint, text, text) to anon, authenticated;
 grant execute on function public.study_set_theme(bigint, text, text) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+
+-- ---------- 老師看學生進度（只有老師帳號可讀千睿的成績與錯題） ----------
+
+create or replace function public.study_get_student_progress(p_profile_id bigint, p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_caller public.study_profiles%rowtype;
+  v_student public.study_profiles%rowtype;
+begin
+  if p_profile_id is null or not public.study_session_ok(p_profile_id, p_token) then
+    return jsonb_build_object('ok', false, 'message', '請先登入老師帳號。',
+      'points', null, 'quizResults', '[]'::jsonb, 'wrongAnswers', '[]'::jsonb);
+  end if;
+  select * into v_caller from public.study_profiles where id = p_profile_id;
+  if lower(v_caller.username) not in ('hoho', '老師') then
+    return jsonb_build_object('ok', false, 'message', '只有老師帳號可以看學生進度。',
+      'points', null, 'quizResults', '[]'::jsonb, 'wrongAnswers', '[]'::jsonb);
+  end if;
+  select * into v_student from public.study_profiles
+   where lower(username) = '千睿' order by id limit 1;
+  if not found then
+    return jsonb_build_object('ok', false, 'message', '還找不到千睿的帳號，她註冊後這裡就會顯示進度。',
+      'points', null, 'quizResults', '[]'::jsonb, 'wrongAnswers', '[]'::jsonb);
+  end if;
+  return jsonb_build_object(
+    'ok', true,
+    'message', '',
+    'points', v_student.points,
+    'quizResults', coalesce((
+        select jsonb_agg(row_to_json(q)::jsonb order by q.id desc) from (
+          select id, subject, mode, scope_label as "scopeLabel", total, correct,
+                 to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt"
+            from public.study_quiz_results
+           where profile_id = v_student.id
+           order by id desc limit 1000) q),
+        '[]'::jsonb),
+    'wrongAnswers', coalesce((
+        select jsonb_agg(row_to_json(w)::jsonb order by w.id desc) from (
+          select id, subject, mode, scope_label as "scopeLabel", question,
+                 correct_answer as "correctAnswer", user_answer as "userAnswer",
+                 resolved,
+                 to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt"
+            from public.study_wrong_answers
+           where profile_id = v_student.id
+           order by id desc limit 1000) w),
+        '[]'::jsonb)
+  );
+end;
+$$;
+
+revoke execute on function public.study_get_student_progress(bigint, text) from public;
+grant execute on function public.study_get_student_progress(bigint, text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
