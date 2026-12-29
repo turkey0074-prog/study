@@ -89,6 +89,9 @@ create table if not exists public.study_wrong_answers (
 
 -- 商店目錄（價格以這裡為準，前端改不了）
 insert into public.study_catalog (item_key, slot, name, price) values
+  ('hair-chestnut-lowpony', 'hair', '栗子低馬尾', 0),
+  ('hair-honey-longwave', 'hair', '蜂蜜長波浪髮', 0),
+  ('hair-rose-twinbuns', 'hair', '玫瑰雙丸子頭', 0),
   ('hair-cloud', 'hair', '黑色蓬鬆短髮', 0),
   ('hair-mushroom', 'hair', '蘑菇頭', 90),
   ('hair-sidepart', 'hair', '側分短髮', 0),
@@ -99,6 +102,8 @@ insert into public.study_catalog (item_key, slot, name, price) values
   ('hair-centerpart', 'hair', '中分短髮', 0),
   ('hair-lowpony', 'hair', '低馬尾', 0),
   ('hair-shortbob', 'hair', '短鮑伯', 0),
+  ('face-cat', 'face', '貓咪嘴笑臉', 0),
+  ('face-starry', 'face', '星星眼', 0),
   ('face-calm', 'face', '慵懶半閉眼', 0),
   ('face-happy', 'face', '開心瞇眼', 60),
   ('face-sleepy', 'face', '溫柔睜眼', 60),
@@ -107,6 +112,9 @@ insert into public.study_catalog (item_key, slot, name, price) values
   ('face-determined', 'face', '認真專注', 80),
   ('face-shy', 'face', '害羞臉紅', 0),
   ('face-thinking', 'face', '思考臉', 0),
+  ('top-rose-cardigan', 'top', '玫瑰針織外套', 0),
+  ('top-lilac-hoodie', 'top', '丁香帽T', 0),
+  ('top-peach-blouse', 'top', '蜜桃襯衫', 0),
   ('top-cream-knit', 'top', '黑色寬鬆毛衣', 0),
   ('top-striped', 'top', '條紋長袖上衣', 110),
   ('top-brick-sweater', 'top', '磚紅毛衣', 130),
@@ -120,6 +128,9 @@ insert into public.study_catalog (item_key, slot, name, price) values
   ('top-mist-hoodie', 'top', '霧藍衛衣', 0),
   ('top-pink-vest', 'top', '粉紅針織長袖', 0),
   ('top-cream-shirt', 'top', '奶油襯衫', 0),
+  ('bottom-rose-pleated', 'bottom', '玫瑰百褶長裙', 0),
+  ('bottom-mint-skirt', 'bottom', '薄荷長裙', 0),
+  ('bottom-blush-wide', 'bottom', '櫻花粉寬褲', 0),
   ('bottom-mustard-wide', 'bottom', '芥末黃寬褲', 0),
   ('bottom-denim-wide', 'bottom', '牛仔寬褲', 120),
   ('bottom-plaid', 'bottom', '格紋長褲', 130),
@@ -560,8 +571,36 @@ begin
 end;
 $$;
 
+
+-- ---------- 登入畫面角色（Hoho／千睿目前穿著，未登入也可讀公開欄位） ----------
+
+create or replace function public.study_login_choices()
+returns jsonb
+language sql
+security definer
+set search_path = public, extensions
+as $$
+  select jsonb_agg(choice order by ord)
+  from (
+    select 1 as ord, jsonb_build_object(
+      'username', 'Hoho',
+      'name', coalesce((select name from public.study_profiles where lower(username) = 'hoho'), 'Hoho'),
+      'exists', exists (select 1 from public.study_profiles where lower(username) = 'hoho'),
+      'equipped', (select equipped from public.study_profiles where lower(username) = 'hoho')
+    ) as choice
+    union all
+    select 2, jsonb_build_object(
+      'username', '千睿',
+      'name', coalesce((select name from public.study_profiles where lower(username) = '千睿'), '千睿'),
+      'exists', exists (select 1 from public.study_profiles where lower(username) = '千睿'),
+      'equipped', (select equipped from public.study_profiles where lower(username) = '千睿')
+    )
+  ) choices;
+$$;
+
 -- ---------- 開放前端呼叫 RPC（資料表本身不開放） ----------
 
+revoke execute on function public.study_login_choices() from public;
 revoke execute on function public.study_register(text, text) from public;
 revoke execute on function public.study_login(text, text) from public;
 revoke execute on function public.study_get_dynamic(bigint, text) from public;
@@ -572,6 +611,7 @@ revoke execute on function public.study_set_message(bigint, text, text) from pub
 revoke execute on function public.study_record_quiz(bigint, text, text, text, text, integer, integer, jsonb) from public;
 revoke execute on function public.study_set_wrong_resolved(bigint, text, bigint, boolean) from public;
 
+grant execute on function public.study_login_choices() to anon, authenticated;
 grant execute on function public.study_register(text, text) to anon, authenticated;
 grant execute on function public.study_login(text, text) to anon, authenticated;
 grant execute on function public.study_get_dynamic(bigint, text) to anon, authenticated;
