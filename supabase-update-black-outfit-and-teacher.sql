@@ -6,7 +6,7 @@
 -- 資料庫裡的顯示名稱也改為「老師」。
 
 insert into public.study_catalog (item_key, slot, name, price) values
-  ('hair-black-long-bangs', 'hair', '黑長直齊瀏海', 0),
+  ('hair-black-long-bangs', 'hair', '黑長直中分', 0),
   ('face-singing', 'face', '唱歌表情', 0),
   ('top-black-blazer', 'top', '黑色長版西裝外套', 0),
   ('bottom-black-wide', 'bottom', '黑色寬褲', 0),

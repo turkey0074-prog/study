@@ -22,7 +22,7 @@
 -- ---------- 完整商店目錄（價格以這裡為準，含女生免費 11 件與黑色套裝 6 件） ----------
 
 insert into public.study_catalog (item_key, slot, name, price) values
-  ('hair-black-long-bangs', 'hair', '黑長直齊瀏海', 0),
+  ('hair-black-long-bangs', 'hair', '黑長直中分', 0),
   ('hair-chestnut-lowpony', 'hair', '栗子低馬尾', 0),
   ('hair-honey-longwave', 'hair', '蜂蜜長波浪髮', 0),
   ('hair-rose-twinbuns', 'hair', '玫瑰雙丸子頭', 0),
@@ -321,7 +321,7 @@ begin
   if not public.study_session_ok(p_profile_id, p_token) then
     return jsonb_build_object('ok', false, 'message', '登入已過期，請重新登入。');
   end if;
-  if p_theme not in ('blue','peach','apricot','sage','lavender') then
+  if p_theme not in ('blue','peach','apricot','sage','lavender','milktea') then
     return jsonb_build_object('ok', false, 'message', '主題顏色不正確。');
   end if;
   update public.study_profiles set theme = p_theme where id = p_profile_id;
