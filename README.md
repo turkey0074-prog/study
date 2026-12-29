@@ -28,20 +28,20 @@
 帳號名要一模一樣，大廳才會同時顯示兩隻娃娃、互看留言與心情。
 密碼至少 4 個字，註冊後自動配一隻娃娃，答對一題得 5 分換裝。
 之後登入不用打帳號：登入畫面點選老師或千睿的娃娃，輸入密碼就好。
+頁面顏色可在登入畫面或右上角頭像選單切換五種漸層主題（漸層藍／粉桃／
+橘奶油／鼠尾草綠／薰衣草紫），選擇會記住，登入後存帳號雲端。
 
-### 3. 更新 SQL（2026-12-29，可選）
+### 3. 更新 SQL（2026-12-29，必跑一次）
 
-登入點選角色與新增的女生免費單品（髮型／上衣／下身各 3 件、表情 2 種）
-不跑 SQL 也能用；把 `supabase-update-login-and-free-items.sql` 貼到
-SQL Editor 執行一次後，登入畫面會顯示兩隻角色目前的穿著，
-新單品換裝也會雲端同步、對方在大廳看得到。
+把 `supabase-update-all.sql` 貼到 SQL Editor 執行一次（可重複執行，
+不刪帳號／積分）。這份合併先前兩份更新 SQL（女生免費 11 件、黑色套裝
+6 件、Hoho 顯示改「老師」）與雲端穿著同步修復：完整商店目錄、
+登入畫面顯示兩隻角色雲端最新穿著、換裝寫入雲端讓對方大廳看得到。
 
-### 4. 更新 SQL（2026-12-29，可選）
-
-黑色系免費單品（黑長直齊瀏海／唱歌表情／黑色長版西裝外套／黑色寬褲／
-黑白帆布鞋／貓眼墨鏡）與 Hoho 顯示改「老師」不跑 SQL 也能用；
-把 `supabase-update-black-outfit-and-teacher.sql` 貼到 SQL Editor 執行一次後，
-新單品換裝雲端同步，資料庫顯示名稱也改為「老師」（帳號、密碼、積分不變）。
+沒跑這份時網站會明確提示「穿著還沒同步到雲端」（主題顏色先記在裝置上）；跑完後老師在自己
+裝置登入一次，先前只存在裝置上的衣服會自動寫入雲端，之後千睿的
+大廳與登入畫面都會顯示最新穿著。先前兩份
+`supabase-update-*.sql` 不用再跑。
 
 ## 檔案說明
 
@@ -55,8 +55,8 @@ SQL Editor 執行一次後，登入畫面會顯示兩隻角色目前的穿著，
 | `assets-1.js` ～ `assets-4.js` | 娃娃圖層、商店預覽、寵物、大廳場景圖（base64 內嵌分片） |
 | `ebook-3-*.js` / `ebook-4-*.js` | 社會重點整理電子書 CH3／CH4 頁面圖片（base64 分片，打開電子書才載入） |
 | `supabase-schema.sql` | Supabase 建表 SQL（貼到 SQL Editor 執行一次） |
-| `supabase-update-login-and-free-items.sql` | 2026-12-29 更新 SQL（可選，登入穿著＋新免費單品雲端同步） |
-| `supabase-update-black-outfit-and-teacher.sql` | 2026-12-29 更新 SQL（可選，黑色系免費單品雲端同步＋Hoho 顯示改老師） |
+| `supabase-update-all.sql` | 2026-12-29 最新完整更新 SQL（必跑一次，合併先前兩份更新＋雲端穿著同步修復） |
+| `supabase-update-login-and-free-items.sql` / `supabase-update-black-outfit-and-teacher.sql` | 先前更新 SQL，已合併進 supabase-update-all.sql，不用再跑 |
 
 單元測驗題庫（社會 63 題、自然 63 題）內含在 `app.js` 裡。
 所有圖片都以 base64 內嵌在 JS 檔案中，整個網站只有文字檔，
