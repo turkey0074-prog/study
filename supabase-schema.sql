@@ -89,6 +89,7 @@ create table if not exists public.study_wrong_answers (
 
 -- 商店目錄（價格以這裡為準，前端改不了）
 insert into public.study_catalog (item_key, slot, name, price) values
+  ('hair-black-long-bangs', 'hair', '黑長直齊瀏海', 0),
   ('hair-chestnut-lowpony', 'hair', '栗子低馬尾', 0),
   ('hair-honey-longwave', 'hair', '蜂蜜長波浪髮', 0),
   ('hair-rose-twinbuns', 'hair', '玫瑰雙丸子頭', 0),
@@ -102,6 +103,7 @@ insert into public.study_catalog (item_key, slot, name, price) values
   ('hair-centerpart', 'hair', '中分短髮', 0),
   ('hair-lowpony', 'hair', '低馬尾', 0),
   ('hair-shortbob', 'hair', '短鮑伯', 0),
+  ('face-singing', 'face', '唱歌表情', 0),
   ('face-cat', 'face', '貓咪嘴笑臉', 0),
   ('face-starry', 'face', '星星眼', 0),
   ('face-calm', 'face', '慵懶半閉眼', 0),
@@ -112,6 +114,7 @@ insert into public.study_catalog (item_key, slot, name, price) values
   ('face-determined', 'face', '認真專注', 80),
   ('face-shy', 'face', '害羞臉紅', 0),
   ('face-thinking', 'face', '思考臉', 0),
+  ('top-black-blazer', 'top', '黑色長版西裝外套', 0),
   ('top-rose-cardigan', 'top', '玫瑰針織外套', 0),
   ('top-lilac-hoodie', 'top', '丁香帽T', 0),
   ('top-peach-blouse', 'top', '蜜桃襯衫', 0),
@@ -128,6 +131,7 @@ insert into public.study_catalog (item_key, slot, name, price) values
   ('top-mist-hoodie', 'top', '霧藍衛衣', 0),
   ('top-pink-vest', 'top', '粉紅針織長袖', 0),
   ('top-cream-shirt', 'top', '奶油襯衫', 0),
+  ('bottom-black-wide', 'bottom', '黑色寬褲', 0),
   ('bottom-rose-pleated', 'bottom', '玫瑰百褶長裙', 0),
   ('bottom-mint-skirt', 'bottom', '薄荷長裙', 0),
   ('bottom-blush-wide', 'bottom', '櫻花粉寬褲', 0),
@@ -141,11 +145,13 @@ insert into public.study_catalog (item_key, slot, name, price) values
   ('bottom-lavender-floral', 'bottom', '薰衣草碎花裙', 150),
   ('bottom-beige-wide', 'bottom', '米色寬褲', 0),
   ('bottom-denim-skirt', 'bottom', '牛仔長裙', 0),
+  ('shoes-black-canvas', 'shoes', '黑白帆布鞋', 0),
   ('shoes-cream-sneakers', 'shoes', '白色球鞋', 0),
   ('shoes-brown-loafers', 'shoes', '咖啡樂福鞋', 70),
   ('shoes-sage-sneakers', 'shoes', '鼠尾草球鞋', 80),
   ('shoes-red-maryjanes', 'shoes', '磚紅瑪莉珍鞋', 80),
   ('shoes-black-boots', 'shoes', '黑色短靴', 100),
+  ('accessory-cateye-sunglasses', 'accessory', '貓眼墨鏡', 0),
   ('accessory-none', 'accessory', '不戴配件', 0),
   ('accessory-coffee', 'accessory', '黃色馬克杯', 0),
   ('accessory-glasses', 'accessory', '圓框眼鏡', 80),
@@ -330,13 +336,13 @@ begin
       'companions', '[]'::jsonb, 'quizResults', '[]'::jsonb, 'wrongAnswers', '[]'::jsonb);
   end if;
   select * into v_profile from public.study_profiles where id = p_profile_id;
-  v_is_pair := lower(v_profile.username) in ('hoho', '千睿');
+  v_is_pair := lower(v_profile.username) in ('hoho', '老師', '千睿');
 
   return jsonb_build_object(
     'ok', true,
     'profile', jsonb_build_object(
       'id', v_profile.id,
-      'name', v_profile.name,
+      'name', case when lower(v_profile.username) in ('hoho', '老師') then '老師' else v_profile.name end,
       'points', v_profile.points,
       'equipped', v_profile.equipped,
       'owned', coalesce((
@@ -352,14 +358,14 @@ begin
     -- 大廳同伴：只有 Hoho 與千睿互相看見公開欄位
     'companions', case when v_is_pair then coalesce((
         select jsonb_agg(jsonb_build_object(
-            'id', c.id, 'name', c.name, 'points', c.points,
+            'id', c.id, 'name', case when lower(c.username) in ('hoho', '老師') then '老師' else c.name end, 'points', c.points,
             'equipped', c.equipped, 'message', c.message,
             'mood', case when c.mood_date <> '' then jsonb_build_object(
                 'label', c.mood_label, 'score', c.mood_score, 'date', c.mood_date)
               else null end)
           order by c.id)
           from public.study_profiles c
-         where c.id <> v_profile.id and lower(c.username) in ('hoho', '千睿')),
+         where c.id <> v_profile.id and lower(c.username) in ('hoho', '老師', '千睿')),
         '[]'::jsonb)
       else '[]'::jsonb end,
     'quizResults', coalesce((
@@ -584,7 +590,7 @@ as $$
   from (
     select 1 as ord, jsonb_build_object(
       'username', 'Hoho',
-      'name', coalesce((select name from public.study_profiles where lower(username) = 'hoho'), 'Hoho'),
+      'name', '老師',
       'exists', exists (select 1 from public.study_profiles where lower(username) = 'hoho'),
       'equipped', (select equipped from public.study_profiles where lower(username) = 'hoho')
     ) as choice
