@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="台中華盛頓小學五年級期末考複習：國語、社會、自然" />
+    <link rel="icon" href="data:," />
+    <title>Study</title>
+    <link rel="stylesheet" href="app.css" />
+    <!-- 題庫 JSON（data-*.js）與娃娃圖層 base64 分片（assets-*.js）先載入，
+         電子書分片（ebook-*.js）打開電子書時才載入。 -->
+    <script src="data-chinese.js"></script>
+    <script src="data-school.js"></script>
+    <script src="data-units.js"></script>
+    <script src="assets-1.js"></script>
+    <script src="assets-2.js"></script>
+    <script src="assets-3.js"></script>
+    <script src="assets-4.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div data-study-root=""></div>
+    <noscript>這個網站需要開啟 JavaScript 才能使用。</noscript>
+  </body>
+</html>
