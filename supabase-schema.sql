@@ -35,6 +35,7 @@ create table if not exists public.study_profiles (
   points integer not null default 0 check (points >= 0),
   equipped jsonb not null default '{"hair":"hair-cloud","face":"face-calm","top":"top-cream-knit","bottom":"bottom-mustard-wide","shoes":"shoes-cream-sneakers","accessory":"accessory-coffee","pet":"pet-none"}'::jsonb,
   message text not null default '',
+  theme text not null default '',
   mood_label text not null default '',
   mood_score integer not null default 0,
   mood_x integer not null default 0,
@@ -353,7 +354,8 @@ begin
           'x', v_profile.mood_x / 1000.0, 'y', v_profile.mood_y / 1000.0,
           'date', v_profile.mood_date)
         else null end,
-      'message', v_profile.message
+      'message', v_profile.message,
+      'theme', v_profile.theme
     ),
     -- 大廳同伴：只有 Hoho 與千睿互相看見公開欄位
     'companions', case when v_is_pair then coalesce((
@@ -511,6 +513,25 @@ begin
 end;
 $$;
 
+
+create or replace function public.study_set_theme(p_profile_id bigint, p_token text, p_theme text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.study_session_ok(p_profile_id, p_token) then
+    return jsonb_build_object('ok', false, 'message', '登入已過期，請重新登入。');
+  end if;
+  if p_theme not in ('blue','peach','apricot','sage','lavender') then
+    return jsonb_build_object('ok', false, 'message', '主題顏色不正確。');
+  end if;
+  update public.study_profiles set theme = p_theme where id = p_profile_id;
+  return jsonb_build_object('ok', true, 'message', '主題顏色記下來了！');
+end;
+$$;
+
 -- ---------- 測驗成績＋錯題＋積分（只限本人，答對一題 +5） ----------
 
 create or replace function public.study_record_quiz(
@@ -586,21 +607,51 @@ language sql
 security definer
 set search_path = public, extensions
 as $$
+  -- 登入畫面公開欄位（未登入可讀）：顯示名稱、目前穿著（含寵物）、
+  -- 留言、心情、積分；不回傳密碼雜湊、session token 等敏感欄位。
   select jsonb_agg(choice order by ord)
   from (
     select 1 as ord, jsonb_build_object(
       'username', 'Hoho',
       'name', '老師',
-      'exists', exists (select 1 from public.study_profiles where lower(username) = 'hoho'),
-      'equipped', (select equipped from public.study_profiles where lower(username) = 'hoho')
+      'exists', t.id is not null,
+      'equipped', t.equipped,
+      'message', coalesce(t.message, ''),
+      'points', coalesce(t.points, 0),
+      'mood', case when t.mood_date <> '' then jsonb_build_object(
+          'label', t.mood_label, 'score', t.mood_score, 'date', t.mood_date)
+        else null end
     ) as choice
+    from (select * from public.study_profiles
+           where lower(username) in ('hoho', '老師')
+           order by case when lower(username) = 'hoho' then 0 else 1 end, id
+           limit 1) t
+    union all
+    select 1, jsonb_build_object(
+      'username', 'Hoho', 'name', '老師', 'exists', false,
+      'equipped', null, 'message', '', 'points', 0, 'mood', null)
+    where not exists (select 1 from public.study_profiles
+                       where lower(username) in ('hoho', '老師'))
     union all
     select 2, jsonb_build_object(
       'username', '千睿',
-      'name', coalesce((select name from public.study_profiles where lower(username) = '千睿'), '千睿'),
-      'exists', exists (select 1 from public.study_profiles where lower(username) = '千睿'),
-      'equipped', (select equipped from public.study_profiles where lower(username) = '千睿')
+      'name', coalesce(s.name, '千睿'),
+      'exists', s.id is not null,
+      'equipped', s.equipped,
+      'message', coalesce(s.message, ''),
+      'points', coalesce(s.points, 0),
+      'mood', case when s.mood_date <> '' then jsonb_build_object(
+          'label', s.mood_label, 'score', s.mood_score, 'date', s.mood_date)
+        else null end
     )
+    from (select * from public.study_profiles
+           where lower(username) = '千睿' order by id limit 1) s
+    union all
+    select 2, jsonb_build_object(
+      'username', '千睿', 'name', '千睿', 'exists', false,
+      'equipped', null, 'message', '', 'points', 0, 'mood', null)
+    where not exists (select 1 from public.study_profiles
+                       where lower(username) = '千睿')
   ) choices;
 $$;
 
@@ -614,6 +665,7 @@ revoke execute on function public.study_buy_item(bigint, text, text) from public
 revoke execute on function public.study_equip_item(bigint, text, text) from public;
 revoke execute on function public.study_record_mood(bigint, text, text, integer, integer, integer, text) from public;
 revoke execute on function public.study_set_message(bigint, text, text) from public;
+revoke execute on function public.study_set_theme(bigint, text, text) from public;
 revoke execute on function public.study_record_quiz(bigint, text, text, text, text, integer, integer, jsonb) from public;
 revoke execute on function public.study_set_wrong_resolved(bigint, text, bigint, boolean) from public;
 
@@ -625,6 +677,7 @@ grant execute on function public.study_buy_item(bigint, text, text) to anon, aut
 grant execute on function public.study_equip_item(bigint, text, text) to anon, authenticated;
 grant execute on function public.study_record_mood(bigint, text, text, integer, integer, integer, text) to anon, authenticated;
 grant execute on function public.study_set_message(bigint, text, text) to anon, authenticated;
+grant execute on function public.study_set_theme(bigint, text, text) to anon, authenticated;
 grant execute on function public.study_record_quiz(bigint, text, text, text, text, integer, integer, jsonb) to anon, authenticated;
 grant execute on function public.study_set_wrong_resolved(bigint, text, bigint, boolean) to anon, authenticated;
 
